@@ -1,0 +1,144 @@
+{
+  "title": "Redis Rate Limiter",
+  "uid": "ratelimiter-v2",
+  "schemaVersion": 38,
+  "version": 2,
+  "refresh": "10s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Requests per second",
+      "description": "All rate-limit checks — allowed and blocked — over time.",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": { "defaults": { "unit": "reqps" } },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum by (endpoint) (rate(rate_limit_requests_total{result=\"allowed\"}[1m]))",
+          "legendFormat": "allowed — {{endpoint}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Blocked requests per second",
+      "description": "Requests rejected by the rate limiter.",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": { "fixedColor": "red", "mode": "fixed" }
+        }
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum by (endpoint) (rate(rate_limit_requests_total{result=\"blocked\"}[1m]))",
+          "legendFormat": "blocked — {{endpoint}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "bargauge",
+      "title": "Top 10 blocked endpoints (last 5 min)",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "options": { "orientation": "horizontal", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "topk(10, sum by (endpoint) (increase(rate_limit_requests_total{result=\"blocked\"}[5m])))",
+          "legendFormat": "{{endpoint}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Redis connection",
+      "gridPos": { "x": 12, "y": 8, "w": 6, "h": 4 },
+      "options": { "colorMode": "background" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DISCONNECTED", "color": "red" }, "1": { "text": "CONNECTED", "color": "green" } } }
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "rate_limit_redis_connected",
+          "legendFormat": "redis"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "gauge",
+      "title": "Request success rate %",
+      "gridPos": { "x": 18, "y": 8, "w": 6, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "steps": [
+              { "color": "red",    "value": null },
+              { "color": "orange", "value": 80   },
+              { "color": "green",  "value": 95   }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "100 * sum(rate(rate_limit_requests_total{result=\"allowed\"}[5m])) / clamp_min(sum(rate(rate_limit_requests_total[5m])), 1)",
+          "legendFormat": "success %"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Total blocked (last 5 min)",
+      "gridPos": { "x": 12, "y": 12, "w": 6, "h": 4 },
+      "options": {
+        "colorMode": "value",
+        "thresholds": {
+          "steps": [
+            { "color": "green",  "value": null },
+            { "color": "orange", "value": 10   },
+            { "color": "red",    "value": 50   }
+          ]
+        }
+      },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(rate_limit_requests_total{result=\"blocked\"}[5m]))",
+          "legendFormat": "blocked"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Total allowed (last 5 min)",
+      "gridPos": { "x": 18, "y": 12, "w": 6, "h": 4 },
+      "options": { "colorMode": "value", "graphMode": "area" },
+      "targets": [
+        {
+          "datasource": "Prometheus",
+          "expr": "sum(increase(rate_limit_requests_total{result=\"allowed\"}[5m]))",
+          "legendFormat": "allowed"
+        }
+      ]
+    }
+  ]
+}
