@@ -33,6 +33,6 @@ jobs:
       - name: Push
         run: |
           dotnet nuget push RateLimiter.Core/bin/Release/*.nupkg \
-            --api-key ${{ secrets.NUGET_API_KEY }} \
+            --api-key ${{ secrets.NUGETAPIKEY }} \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
