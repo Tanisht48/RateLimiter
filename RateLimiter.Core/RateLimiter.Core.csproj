@@ -13,7 +13,12 @@
         <RepositoryUrl>https://github.com/Tanisht48/RateLimiter</RepositoryUrl>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+        <PackageReadmeFile>nuget-readme.md</PackageReadmeFile>
     </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="nuget-readme.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
 
     <ItemGroup>
         <!-- Provides IMiddleware, IApplicationBuilder, HttpContext, etc. without bundling ASP.NET Core -->

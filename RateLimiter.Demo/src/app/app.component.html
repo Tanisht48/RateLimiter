@@ -1,0 +1,205 @@
+<!-- ── Nav ── -->
+<nav class="nav">
+  <a class="logo" href="#">⚡ RedisRateLimiter</a>
+  <div class="nav-right">
+    <span class="api-dot"
+      [class.online]="apiOnline === true"
+      [class.offline]="apiOnline === false"
+      [class.checking]="apiOnline === null">
+    </span>
+    <span class="api-label">
+      {{ apiOnline === true ? 'API online' : apiOnline === false ? 'API offline' : 'Connecting…' }}
+    </span>
+    <a class="nav-link" href="https://github.com/Tanisht48/RateLimiter" target="_blank">GitHub</a>
+    <a class="btn-nuget" href="https://www.nuget.org/packages/RedisRateLimiter" target="_blank">NuGet ↗</a>
+  </div>
+</nav>
+
+<!-- ── Hero ── -->
+<header class="hero">
+  <div class="badge">Open Source · MIT · ASP.NET Core 8</div>
+  <h1>
+    Production-grade<br />
+    <span class="gradient">Redis Rate Limiting</span>
+  </h1>
+  <p class="subtitle">
+    Sliding window · Atomic Lua script · Optional Prometheus metrics · 3-line setup
+  </p>
+  <div class="install-box">
+    <span class="install-cmd">{{ installCmd }}</span>
+    <button class="copy-btn" (click)="copyInstall()">
+      {{ copied ? '✓ Copied' : 'Copy' }}
+    </button>
+  </div>
+  <div class="hero-pills">
+    <span class="pill">⚡ ~0ms overhead</span>
+    <span class="pill">🔒 Atomic Lua</span>
+    <span class="pill">🔓 Fail-open</span>
+    <span class="pill">📊 Optional metrics</span>
+  </div>
+  <a class="scroll-hint" href="#demo">Try it live ↓</a>
+</header>
+
+<!-- ── Interactive Demo ── -->
+<section id="demo" class="section">
+  <div class="section-label">Live Demo</div>
+  <h2 class="section-title">See the rate limiter in action</h2>
+  <p class="section-sub">
+    Fire real HTTP requests against this demo API. Each endpoint has a different limit.
+    Watch the remaining count drop — and see a real 429 when the limit is hit.
+  </p>
+
+  <!-- User ID -->
+  <div class="uid-row">
+    <label class="uid-label">Your identity (sent as <code>X-User-Id</code> header)</label>
+    <div class="uid-inputs">
+      <input [(ngModel)]="userId" style="width:220px" />
+      <button class="btn-ghost" (click)="randomizeId()">↺ Randomize</button>
+    </div>
+  </div>
+
+  <div class="demo-layout">
+    <!-- Endpoint Cards -->
+    <div class="ep-col">
+      <div class="ep-card" *ngFor="let ep of endpoints" [style.--ep-color]="ep.color">
+        <div class="ep-top">
+          <div>
+            <div class="ep-name">{{ ep.label }}</div>
+            <div class="ep-desc">{{ ep.desc }}</div>
+          </div>
+          <div class="ep-limit-badge"
+            [style.background]="ep.color + '22'"
+            [style.color]="ep.color">
+            {{ ep.limit }}
+          </div>
+        </div>
+        <div class="ep-method">{{ ep.method }} {{ ep.path }}</div>
+
+        <div class="ep-meter" *ngIf="rateLimits[ep.path]">
+          <div class="meter-track">
+            <div class="meter-fill"
+              [style.width.%]="meterPct(ep.path)"
+              [style.background]="meterColor(ep.path, ep.color)">
+            </div>
+          </div>
+          <span class="meter-text">
+            {{ rateLimits[ep.path].remaining }}/{{ rateLimits[ep.path].limit }} remaining
+          </span>
+        </div>
+
+        <button class="ep-btn" [style.background]="ep.color"
+          (click)="fire(ep)" [disabled]="loading[ep.path]">
+          {{ loading[ep.path] ? '…' : 'Send ' + ep.method + ' request' }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Request Log -->
+    <div class="log-col">
+      <div class="log-head">
+        <span>Request Log</span>
+        <button class="btn-ghost" *ngIf="log.length > 0" (click)="clearLog()">Clear</button>
+      </div>
+      <div class="log-body">
+        <div class="log-empty" *ngIf="log.length === 0">
+          <div class="log-empty-icon">↑</div>
+          Click an endpoint to fire a request
+        </div>
+
+        <div class="log-entry" *ngFor="let entry of log"
+          [class.ok]="entry.ok"
+          [class.blocked]="!entry.ok && !entry.offline"
+          [class.offline]="entry.offline">
+
+          <div class="log-row1">
+            <span class="status-badge"
+              [class.ok]="entry.ok"
+              [class.blocked]="!entry.ok && !entry.offline"
+              [class.err]="entry.offline">
+              {{ entry.offline ? 'ERR' : entry.status }}
+            </span>
+            <span class="log-ep">{{ entry.epLabel }}</span>
+            <span class="log-time">{{ entry.time }}</span>
+          </div>
+
+          <div class="log-row2" *ngIf="!entry.offline">
+            <span class="tag" *ngIf="entry.limit != null">Limit: {{ entry.limit }}</span>
+            <span class="tag" *ngIf="entry.remaining != null">Remaining: {{ entry.remaining }}</span>
+            <span class="tag red" *ngIf="entry.retryAfter">Retry-After: {{ entry.retryAfter }}s</span>
+            <span class="tag muted" *ngIf="entry.ms != null">{{ entry.ms }}ms</span>
+          </div>
+
+          <div class="log-offline" *ngIf="entry.offline">
+            API is offline — is the backend running?
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Live Stats ── -->
+<section class="section" *ngIf="stats">
+  <div class="section-label">Live Stats</div>
+  <h2 class="section-title">What's happening right now</h2>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-val">{{ stats.totalRequests | number }}</div>
+      <div class="stat-key">Total Requests</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-val">{{ allowedCount(stats) | number }}</div>
+      <div class="stat-key">Allowed</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-val">{{ stats.blockedRequests | number }}</div>
+      <div class="stat-key">Blocked</div>
+    </div>
+    <div class="stat-card" [class.green]="stats.redisConnected" [class.red]="!stats.redisConnected">
+      <div class="stat-val">{{ stats.redisConnected ? '●' : '○' }}</div>
+      <div class="stat-key">Redis {{ stats.redisConnected ? 'Connected' : 'Offline' }}</div>
+    </div>
+  </div>
+
+  <div class="top-blocked" *ngIf="topClients(stats).length > 0">
+    <div class="top-head">Top Blocked Clients</div>
+    <div class="top-row" *ngFor="let entry of topClients(stats)">
+      <span class="mono">{{ entry[0] }}</span>
+      <span class="top-count">{{ entry[1] }}×</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── How It Works ── -->
+<section class="section">
+  <div class="section-label">Under the Hood</div>
+  <h2 class="section-title">How it works</h2>
+  <div class="how-grid">
+    <div class="how-card" *ngFor="let card of howItWorks">
+      <div class="how-icon">{{ card.icon }}</div>
+      <h3>{{ card.title }}</h3>
+      <p>{{ card.body }}</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── Quick Start ── -->
+<section class="section code-section">
+  <div class="section-label">Quick Start</div>
+  <h2 class="section-title">Add to your project in 3 lines</h2>
+  <pre class="code-block">{{ codeSnippet }}</pre>
+  <div class="code-actions">
+    <a class="btn-outline" href="https://github.com/Tanisht48/RateLimiter" target="_blank">View on GitHub</a>
+    <a class="btn-primary" href="https://www.nuget.org/packages/RedisRateLimiter" target="_blank">Install from NuGet</a>
+  </div>
+</section>
+
+<!-- ── Footer ── -->
+<footer class="footer">
+  <p>
+    Built by <a href="https://github.com/Tanisht48" target="_blank">Tanisht Gupta</a>
+    &nbsp;·&nbsp; MIT License
+    &nbsp;·&nbsp; <a href="https://github.com/Tanisht48/RateLimiter" target="_blank">GitHub</a>
+    &nbsp;·&nbsp; <a href="https://www.nuget.org/packages/RedisRateLimiter" target="_blank">NuGet</a>
+  </p>
+</footer>

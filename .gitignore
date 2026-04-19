@@ -1,5 +1,25 @@
+# .NET
 bin/
 obj/
-/packages/
+*.user
+*.suo
+.vs/
+_ReSharper.Caches/
 riderModule.iml
-/_ReSharper.Caches/
+*.nupkg
+
+# Angular / Node
+RateLimiter.Demo/node_modules/
+RateLimiter.Demo/dist/
+RateLimiter.Demo/.angular/
+
+# Environment / secrets — never commit these
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.DS_Store
+.claude/
